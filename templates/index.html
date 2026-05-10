@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hand Detection System</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0f0f1a;
+      color: #fff;
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, #7c3aed, #06b6d4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: #888;
+      font-size: 0.9rem;
+      margin-bottom: 20px;
+    }
+
+    .main-container {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .video-wrapper {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #7c3aed44;
+      box-shadow: 0 0 40px #7c3aed33;
+    }
+
+    video {
+      display: block;
+      width: 640px;
+      height: 480px;
+      transform: scaleX(-1);
+    }
+
+    canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 640px;
+      height: 480px;
+      transform: scaleX(-1);
+    }
+
+    .status-dot {
+      position: absolute;
+      top: 12px; right: 12px;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+      transition: all 0.3s;
+    }
+
+    .status-dot.active {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 220px;
+    }
+
+    .card {
+      background: #1a1a2e;
+      border: 1px solid #7c3aed33;
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .card h3 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: #7c3aed;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    .stat {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+      color: #ccc;
+    }
+
+    .stat span:last-child {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .gesture-display {
+      font-size: 2.5rem;
+      text-align: center;
+      margin: 8px 0 4px;
+    }
+
+    .gesture-label {
+      text-align: center;
+      font-size: 0.95rem;
+      color: #06b6d4;
+      font-weight: 600;
+      min-height: 22px;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    #startBtn {
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      color: white;
+    }
+
+    #startBtn:hover { opacity: 0.85; transform: translateY(-1px); }
+
+    #stopBtn {
+      background: #1f1f35;
+      color: #ef4444;
+      border: 1px solid #ef444466;
+    }
+
+    #stopBtn:hover { background: #ef444422; }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      color: #ccc;
+    }
+
+    .toggle {
+      position: relative;
+      width: 36px;
+      height: 20px;
+    }
+
+    .toggle input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #333;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .slider:before {
+      content: '';
+      position: absolute;
+      width: 14px; height: 14px;
+      left: 3px; top: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: 0.3s;
+    }
+
+    input:checked + .slider { background: #7c3aed; }
+    input:checked + .slider:before { transform: translateX(16px); }
+
+    .hand-tags {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hand-tag {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .hand-tag.left  { background: #7c3aed33; color: #a78bfa; border: 1px solid #7c3aed66; }
+    .hand-tag.right { background: #06b6d433; color: #67e8f9; border: 1px solid #06b6d466; }
+
+    .fps-bar {
+      height: 4px;
+      background: #333;
+      border-radius: 4px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .fps-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7c3aed, #06b6d4);
+      border-radius: 4px;
+      transition: width 0.3s;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>✋ Hand Detection System</h1>
+  <p class="subtitle">Real-time detection · MediaPipe · Dheera AI Task</p>
+
+  <div class="main-container">
+
+    <!-- Video Feed -->
+    <div class="video-wrapper">
+      <video id="video" autoplay playsinline></video>
+      <canvas id="canvas"></canvas>
+      <div class="status-dot" id="statusDot"></div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+
+      <!-- Stats -->
+      <div class="card">
+        <h3>📊 Stats</h3>
+        <div class="stat"><span>Hands</span><span id="handCount">0</span></div>
+        <div class="stat"><span>FPS</span><span id="fpsDisplay">0</span></div>
+        <div class="stat"><span>Status</span><span id="statusText">Stopped</span></div>
+        <div class="fps-bar"><div class="fps-fill" id="fpsFill" style="width:0%"></div></div>
+      </div>
+
+      <!-- Gesture -->
+      <div class="card">
+        <h3>🤌 Gesture</h3>
+        <div class="gesture-display" id="gestureEmoji">—</div>
+        <div class="gesture-label" id="gestureLabel">No hand detected</div>
+      </div>
+
+      <!-- Detected Hands -->
+      <div class="card">
+        <h3>🖐️ Detected Hands</h3>
+        <div class="hand-tags" id="handTags">
+          <span style="color:#555;font-size:0.8rem">None</span>
+        </div>
+      </div>
+
+      <!-- Display Options -->
+      <div class="card">
+        <h3>🎨 Display</h3>
+        <div class="toggle-row">
+          Skeleton
+          <label class="toggle">
+            <input type="checkbox" id="showSkeleton" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          Bounding Box
+          <label class="toggle">
+            <input type="checkbox" id="showBBox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          Hand Labels
+          <label class="toggle">
+            <input type="checkbox" id="showLabels" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="card">
+        <h3>⚙️ Controls</h3>
+        <div class="controls">
+          <button id="startBtn" onclick="startCamera()">▶ Start Camera</button>
+          <button id="stopBtn" onclick="stopCamera()">⏹ Stop Camera</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MediaPipe -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+  <script>
+    const video    = document.getElementById('video');
+    const canvas   = document.getElementById('canvas');
+    const ctx      = canvas.getContext('2d');
+    canvas.width   = 640;
+    canvas.height  = 480;
+
+    let camera = null;
+    let isRunning = false;
+    let lastTime = performance.now();
+    let frameCount = 0;
+    let fps = 0;
+
+    // ── Gesture Recognition ──────────────────────────────
+    function isFingerUp(landmarks, tip, pip) {
+      return landmarks[tip].y < landmarks[pip].y;
+    }
+
+    function detectGesture(landmarks) {
+      const thumbUp  = landmarks[4].x < landmarks[3].x;   // mirrored
+      const indexUp  = isFingerUp(landmarks, 8,  6);
+      const middleUp = isFingerUp(landmarks, 12, 10);
+      const ringUp   = isFingerUp(landmarks, 16, 14);
+      const pinkyUp  = isFingerUp(landmarks, 20, 18);
+
+      const fingers = [indexUp, middleUp, ringUp, pinkyUp];
+      const upCount = fingers.filter(Boolean).length;
+
+      if (thumbUp && !indexUp && !middleUp && !ringUp && !pinkyUp)
+        return { emoji: '👍', label: 'Thumbs Up' };
+      if (!thumbUp && indexUp && middleUp && !ringUp && !pinkyUp)
+        return { emoji: '✌️', label: 'Peace Sign' };
+      if (!thumbUp && !indexUp && !middleUp && !ringUp && !pinkyUp)
+        return { emoji: '✊', label: 'Fist' };
+      if (thumbUp && indexUp && middleUp && ringUp && pinkyUp)
+        return { emoji: '🖐️', label: 'Open Hand' };
+      if (!thumbUp && indexUp && !middleUp && !ringUp && !pinkyUp)
+        return { emoji: '☝️', label: 'Pointing Up' };
+      if (thumbUp && indexUp && !middleUp && !ringUp && pinkyUp)
+        return { emoji: '🤙', label: 'Call Me' };
+
+      return { emoji: '🤚', label: `${upCount} finger${upCount !== 1 ? 's' : ''}` };
+    }
+
+    // ── Drawing ──────────────────────────────────────────
+    function drawBoundingBox(landmarks, label, color) {
+      const xs = landmarks.map(l => l.x * canvas.width);
+      const ys = landmarks.map(l => l.y * canvas.height);
+      const minX = Math.min(...xs) - 15;
+      const minY = Math.min(...ys) - 15;
+      const maxX = Math.max(...xs) + 15;
+      const maxY = Math.max(...ys) + 15;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(minX, minY, maxX - minX, maxY - minY);
+
+      if (document.getElementById('showLabels').checked) {
+        ctx.fillStyle = color;
+        ctx.font = 'bold 14px Segoe UI';
+        ctx.fillText(label, minX + 4, minY - 6);
+      }
+    }
+
+    function drawSkeleton(landmarks) {
+      const connections = [
+        [0,1],[1,2],[2,3],[3,4],
+        [0,5],[5,6],[6,7],[7,8],
+        [0,9],[9,10],[10,11],[11,12],
+        [0,13],[13,14],[14,15],[15,16],
+        [0,17],[17,18],[18,19],[19,20],
+        [5,9],[9,13],[13,17]
+      ];
+
+      ctx.lineWidth = 2;
+      connections.forEach(([a, b]) => {
+        ctx.beginPath();
+        ctx.strokeStyle = '#7c3aed99';
+        ctx.moveTo(landmarks[a].x * canvas.width, landmarks[a].y * canvas.height);
+        ctx.lineTo(landmarks[b].x * canvas.width, landmarks[b].y * canvas.height);
+        ctx.stroke();
+      });
+
+      landmarks.forEach((lm, i) => {
+        const isTip = [4, 8, 12, 16, 20].includes(i);
+        ctx.beginPath();
+        ctx.arc(lm.x * canvas.width, lm.y * canvas.height, isTip ? 5 : 3, 0, Math.PI * 2);
+        ctx.fillStyle = isTip ? '#06b6d4' : '#a78bfa';
+        ctx.fill();
+      });
+    }
+
+    // ── MediaPipe Setup ──────────────────────────────────
+    const hands = new Hands({
+      locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+    });
+
+    hands.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.5
+    });
+
+    hands.onResults(results => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const detected = results.multiHandLandmarks || [];
+      const handedness = results.multiHandedness || [];
+
+      // FPS
+      frameCount++;
+      const now = performance.now();
+      if (now - lastTime >= 1000) {
+        fps = frameCount;
+        frameCount = 0;
+        lastTime = now;
+        document.getElementById('fpsDisplay').textContent = fps;
+        document.getElementById('fpsFill').style.width = Math.min(fps / 60 * 100, 100) + '%';
+      }
+
+      // Update hand count
+      document.getElementById('handCount').textContent = detected.length;
+
+      // Hand tags
+      const tagContainer = document.getElementById('handTags');
+      if (detected.length === 0) {
+        tagContainer.innerHTML = '<span style="color:#555;font-size:0.8rem">None</span>';
+        document.getElementById('gestureEmoji').textContent = '—';
+        document.getElementById('gestureLabel').textContent = 'No hand detected';
+      } else {
+        tagContainer.innerHTML = handedness.map(h =>
+          `<span class="hand-tag ${h.label.toLowerCase()}">${h.label}</span>`
+        ).join('');
+      }
+
+      // Draw each hand
+      detected.forEach((landmarks, i) => {
+        const label = handedness[i]?.label || `Hand ${i + 1}`;
+        const color = label === 'Left' ? '#a78bfa' : '#67e8f9';
+
+        if (document.getElementById('showSkeleton').checked)
+          drawSkeleton(landmarks);
+
+        if (document.getElementById('showBBox').checked)
+          drawBoundingBox(landmarks, label, color);
+
+        // Gesture for first hand
+        if (i === 0) {
+          const g = detectGesture(landmarks);
+          document.getElementById('gestureEmoji').textContent = g.emoji;
+          document.getElementById('gestureLabel').textContent = g.label;
+        }
+      });
+    });
+
+    // ── Camera Controls ──────────────────────────────────
+    async function startCamera() {
+      if (isRunning) return;
+      isRunning = true;
+
+      document.getElementById('statusDot').classList.add('active');
+      document.getElementById('statusText').textContent = 'Running';
+
+      camera = new Camera(video, {
+        onFrame: async () => {
+          await hands.send({ image: video });
+        },
+        width: 640,
+        height: 480
+      });
+
+      camera.start();
+    }
+
+    function stopCamera() {
+      if (!isRunning) return;
+      isRunning = false;
+
+      if (camera) camera.stop();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      document.getElementById('statusDot').classList.remove('active');
+      document.getElementById('statusText').textContent = 'Stopped';
+      document.getElementById('handCount').textContent = '0';
+      document.getElementById('gestureEmoji').textContent = '—';
+      document.getElementById('gestureLabel').textContent = 'No hand detected';
+      document.getElementById('handTags').innerHTML =
+        '<span style="color:#555;font-size:0.8rem">None</span>';
+      document.getElementById('fpsDisplay').textContent = '0';
+      document.getElementById('fpsFill').style.width = '0%';
+    }
+  </script>
+</body>
+</html>
